@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#faf9f8;--surface:#ffffff;--surface-hover:#f3f2f1;
+  --text-primary:#1a1a2e;--text-secondary:#6b6b80;--text-tertiary:#9a9ab0;
+  --border:#e1dfdd;--accent:#e95555;--accent-hover:#d44a4a;--accent-light:#fde8e8;
+  --success:#2d9f4e;--success-light:#e8f5ed;
+  --shadow:0 2px 8px rgba(0,0,0,0.08);--shadow-lg:0 8px 32px rgba(0,0,0,0.12);
+  --radius:12px;--radius-sm:8px;--radius-full:999px;
+  --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"SF Mono","Fira Code","Cascadia Code",monospace;
+  --transition:0.2s ease;
+}
+[data-theme="dark"]{
+  --bg:#1a1a2e;--surface:#232340;--surface-hover:#2d2d50;
+  --text-primary:#e8e8f0;--text-secondary:#a0a0b8;--text-tertiary:#6b6b80;
+  --border:#3a3a5c;--accent:#ff6b6b;--accent-hover:#ff5555;--accent-light:#3a2a2a;
+  --success:#4ade80;--success-light:#1a3a2a;
+  --shadow:0 2px 8px rgba(0,0,0,0.3);--shadow-lg:0 8px 32px rgba(0,0,0,0.4);
+}
+html,body{height:100%}
+body{
+  font-family:var(--font-sans);background:var(--bg);color:var(--text-primary);
+  transition:background var(--transition),color var(--transition);
+  display:flex;justify-content:center;align-items:flex-start;padding:16px;min-height:100dvh;
+  -webkit-font-smoothing:antialiased;
+}
+.app{width:100%;max-width:420px;padding-bottom:32px}
+
+/* ===== Header ===== */
+.header{display:flex;align-items:center;gap:8px;padding:8px 0 16px}
+.header__title{font-size:16px;font-weight:600;flex:1;text-align:center;color:var(--text-secondary)}
+.header__btn{
+  width:36px;height:36px;border:none;border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--text-secondary);cursor:pointer;
+  display:grid;place-items:center;font-size:18px;transition:all var(--transition);
+}
+.header__btn:hover{background:var(--surface-hover);color:var(--text-primary)}
+.header__left,.header__right{display:flex;gap:4px}
+
+/* ===== Timer Card ===== */
+.timer-card{
+  background:var(--surface);border-radius:var(--radius);padding:32px 24px;
+  box-shadow:var(--shadow);text-align:center;transition:all var(--transition);margin-bottom:16px;
+}
+.timer-card__mode{
+  font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;
+  color:var(--text-tertiary);margin-bottom:4px;
+}
+.timer-card__display{
+  font-family:var(--font-mono);font-size:72px;font-weight:700;letter-spacing:2px;
+  line-height:1;color:var(--text-primary);margin:16px 0;transition:color var(--transition);
+}
+.timer-card__progress{display:flex;justify-content:center;gap:6px;margin-bottom:20px}
+.timer-card__dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:all var(--transition)}
+.timer-card__dot--done{background:var(--accent)}
+.timer-card__dot--current{background:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.timer-card__controls{display:flex;justify-content:center;gap:12px;margin-bottom:12px}
+.timer-card__btn{padding:10px 28px;border:none;border-radius:var(--radius-full);font-size:14px;font-weight:600;cursor:pointer;transition:all var(--transition)}
+.timer-card__btn--primary{background:var(--accent);color:#fff;min-width:120px}
+.timer-card__btn--primary:hover{background:var(--accent-hover)}
+.timer-card__btn--secondary{background:var(--surface-hover);color:var(--text-secondary)}
+.timer-card__btn--secondary:hover{background:var(--border);color:var(--text-primary)}
+.timer-card__btn--paused{background:var(--success);color:#fff}
+.timer-card__btn--paused:hover{background:#28994b}
+.timer-card__task{font-size:13px;color:var(--text-secondary);margin-top:8px}
+.timer-card__task span{color:var(--text-primary);font-weight:500}
+
+/* ===== Task Panel ===== */
+.task-panel{display:none;background:var(--surface);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:16px;transition:all var(--transition)}
+.task-panel--open{display:block}
+.task-panel__header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.task-panel__title{font-size:14px;font-weight:600}
+.task-panel__input-wrap{display:flex;gap:8px;margin-bottom:12px}
+.task-panel__input{flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;outline:none;background:var(--bg);color:var(--text-primary);transition:border var(--transition)}
+.task-panel__input:focus{border-color:var(--accent)}
+.task-panel__add-btn{padding:8px 16px;border:none;border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.task-panel__add-btn:hover{background:var(--accent-hover)}
+.task-list{list-style:none;max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.task-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;transition:background var(--transition)}
+.task-item:hover{background:var(--surface-hover)}
+.task-item--active{background:var(--accent-light)}
+.task-item--completed .task-item__name{text-decoration:line-through;color:var(--text-tertiary)}
+.task-item__checkbox{width:18px;height:18px;border:2px solid var(--border);border-radius:4px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;background:var(--surface);transition:all var(--transition)}
+.task-item__checkbox:hover{border-color:var(--accent)}
+.task-item--completed .task-item__checkbox{background:var(--success);border-color:var(--success)}
+.task-item--completed .task-item__checkbox::after{content:"✓";color:#fff;font-size:12px;font-weight:700}
+.task-item__name{flex:1;font-size:14px;word-break:break-word}
+.task-item__count{font-size:12px;color:var(--text-tertiary);background:var(--surface-hover);padding:2px 8px;border-radius:var(--radius-full);white-space:nowrap}
+.task-item__delete{width:24px;height:24px;border:none;border-radius:4px;background:transparent;color:var(--text-tertiary);cursor:pointer;font-size:16px;display:grid;place-items:center;opacity:0;transition:all var(--transition);flex-shrink:0}
+.task-item:hover .task-item__delete{opacity:1}
+.task-item__delete:hover{background:var(--accent-light);color:var(--accent)}
+.task-empty{text-align:center;color:var(--text-tertiary);font-size:13px;padding:24px 0}
+
+/* ===== Statistics ===== */
+.stats-card{background:var(--surface);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);transition:all var(--transition)}
+.stats-card__title{font-size:13px;font-weight:600;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px}
+.stats-card__grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats-card__item{text-align:center;padding:12px 4px;border-radius:var(--radius-sm);background:var(--bg)}
+.stats-card__value{font-size:24px;font-weight:700;color:var(--text-primary);line-height:1.2}
+.stats-card__label{font-size:11px;color:var(--text-tertiary);margin-top:4px}
+
+/* ===== Settings Modal ===== */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;justify-content:center;align-items:center;padding:16px;backdrop-filter:blur(2px)}
+.modal-overlay--open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius);padding:24px;width:100%;max-width:360px;box-shadow:var(--shadow-lg);transition:all var(--transition)}
+.modal__title{font-size:16px;font-weight:600;margin-bottom:20px}
+.modal__group{margin-bottom:16px}
+.modal__label{font-size:13px;color:var(--text-secondary);margin-bottom:6px;display:block}
+.modal__duration-row{display:flex;align-items:center;gap:8px}
+.modal__duration-btn{width:32px;height:32px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text-primary);font-size:18px;cursor:pointer;display:grid;place-items:center}
+.modal__duration-btn:hover{background:var(--surface-hover)}
+.modal__duration-value{font-family:var(--font-mono);font-size:16px;font-weight:600;text-align:center;width:48px}
+.modal__toggle-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+.modal__toggle-label{font-size:14px;color:var(--text-primary)}
+.modal__toggle{width:44px;height:24px;border-radius:var(--radius-full);background:var(--border);cursor:pointer;position:relative;transition:background var(--transition);border:none}
+.modal__toggle--on{background:var(--accent)}
+.modal__toggle::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform var(--transition)}
+.modal__toggle--on::after{transform:translateX(20px)}
+.modal__actions{display:flex;gap:8px;margin-top:20px}
+.modal__btn{flex:1;padding:10px;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer}
+.modal__btn--primary{background:var(--accent);color:#fff}
+.modal__btn--primary:hover{background:var(--accent-hover)}
+.modal__btn--secondary{background:var(--surface-hover);color:var(--text-secondary)}
+.modal__btn--secondary:hover{background:var(--border);color:var(--text-primary)}
+
+@media(max-width:480px){
+  body{padding:12px} .timer-card{padding:24px 16px} .timer-card__display{font-size:60px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header__left"><button class="header__btn" id="taskToggleBtn" title="任务列表" aria-label="切换任务列表">☰</button></div>
+    <div class="header__title">Pomodoro</div>
+    <div class="header__right">
+      <button class="header__btn" id="themeToggleBtn" title="切换暗色模式" aria-label="切换主题">🌙</button>
+      <button class="header__btn" id="settingsBtn" title="设置" aria-label="打开设置">⚙️</button>
+    </div>
+  </header>
+  <section class="timer-card">
+    <div class="timer-card__mode" id="modeLabel">🍅 工作</div>
+    <div class="timer-card__display" id="timerDisplay">25:00</div>
+    <div class="timer-card__progress" id="progressDots">
+      <span class="timer-card__dot"></span><span class="timer-card__dot"></span>
+      <span class="timer-card__dot"></span><span class="timer-card__dot timer-card__dot--current"></span>
+    </div>
+    <div class="timer-card__controls">
+      <button class="timer-card__btn timer-card__btn--primary" id="mainBtn">开始</button>
+      <button class="timer-card__btn timer-card__btn--secondary" id="resetBtn">重置</button>
+    </div>
+    <div class="timer-card__task">当前任务: <span id="currentTaskName">未选择</span></div>
+  </section>
+  <section class="task-panel" id="taskPanel">
+    <div class="task-panel__header"><span class="task-panel__title">任务列表</span></div>
+    <div class="task-panel__input-wrap">
+      <input class="task-panel__input" id="taskInput" placeholder="添加新任务..." maxlength="100">
+      <button class="task-panel__add-btn" id="addTaskBtn">添加</button>
+    </div>
+    <ul class="task-list" id="taskList"><li class="task-empty">还没有任务，添加一个开始吧</li></ul>
+  </section>
+  <section class="stats-card">
+    <div class="stats-card__title">📊 今日统计</div>
+    <div class="stats-card__grid">
+      <div class="stats-card__item"><div class="stats-card__value" id="statPomodoros">0</div><div class="stats-card__label">完成番茄</div></div>
+      <div class="stats-card__item"><div class="stats-card__value" id="statMinutes">0</div><div class="stats-card__label">专注分钟</div></div>
+      <div class="stats-card__item"><div class="stats-card__value" id="statTasks">0</div><div class="stats-card__label">完成任务</div></div>
+    </div>
+  </section>
+</div>
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal__title">⚙️ 设置</div>
+    <div class="modal__group">
+      <label class="modal__label">工作时长（分钟）</label>
+      <div class="modal__duration-row">
+        <button class="modal__duration-btn" data-key="workDuration" data-dir="-1">−</button>
+        <span class="modal__duration-value" id="setWorkDuration">25</span>
+        <button class="modal__duration-btn" data-key="workDuration" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="modal__group">
+      <label class="modal__label">短休息（分钟）</label>
+      <div class="modal__duration-row">
+        <button class="modal__duration-btn" data-key="shortBreak" data-dir="-1">−</button>
+        <span class="modal__duration-value" id="setShortBreak">5</span>
+        <button class="modal__duration-btn" data-key="shortBreak" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="modal__group">
+      <label class="modal__label">长休息（分钟）</label>
+      <div class="modal__duration-row">
+        <button class="modal__duration-btn" data-key="longBreak" data-dir="-1">−</button>
+        <span class="modal__duration-value" id="setLongBreak">15</span>
+        <button class="modal__duration-btn" data-key="longBreak" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="modal__group">
+      <div class="modal__toggle-row"><span class="modal__toggle-label">自动继续</span><button class="modal__toggle modal__toggle--on" id="toggleAutoStart" role="switch" aria-checked="true"></button></div>
+      <div class="modal__toggle-row"><span class="modal__toggle-label">音效</span><button class="modal__toggle modal__toggle--on" id="toggleSound" role="switch" aria-checked="true"></button></div>
+    </div>
+    <div class="modal__actions">
+      <button class="modal__btn modal__btn--primary" id="settingsSaveBtn">保存</button>
+      <button class="modal__btn modal__btn--secondary" id="settingsCancelBtn">取消</button>
+    </div>
+  </div>
+</div>
+<script>
+/* === Pomodoro Timer === */
+(function(){
+  'use strict';
+  const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+  const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const pad=n=>String(n).padStart(2,'0'),today=()=>new Date().toISOString().slice(0,10);
+  const DEFAULTS={
+    settings:{workDuration:25,shortBreak:5,longBreak:15,soundEnabled:true,autoStart:true,darkMode:false,roundsBeforeLongBreak:4},
+    tasks:[],history:{},currentTaskId:null,currentRound:0,completedRounds:0,
+    timerMode:'work',timerRunning:false,timerPaused:false,timerEnd:0,timerRemaining:25*60
+  };
+  let S; let interval=null,transitionTimeout=null,notified=false;
+
+  function load(){
+    try{const r=localStorage.getItem('pomodoroState');if(r)S=deepMerge(clone(DEFAULTS),JSON.parse(r));else S=clone(DEFAULTS)}
+    catch(e){S=clone(DEFAULTS)}
+    if(S.settings.darkMode===undefined)S.settings.darkMode=window.matchMedia('(prefers-color-scheme:dark)').matches;
+  }
+  function save(){try{localStorage.setItem('pomodoroState',JSON.stringify(S))}catch(e){}}
+  function clone(o){return JSON.parse(JSON.stringify(o))}
+  function deepMerge(t,s){for(const k of Object.keys(s)){if(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k]))t[k]=deepMerge(t[k]||{},s[k]);else t[k]=s[k];}return t}
+  function dur(){const m=S.timerMode;return(m==='work'?S.settings.workDuration:m==='shortBreak'?S.settings.shortBreak:S.settings.longBreak)*60}
+  function fmt(s){return pad(Math.floor(s/60))+':'+pad(s%60)}
+
+  /* Sound */
+  let actx=null;
+  function initAudio(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}
+  function beep(h){if(!S.settings.soundEnabled)return;try{initAudio();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.type='sine';o.frequency.setValueAtTime(h?880:440,actx.currentTime);o.frequency.linearRampToValueAtTime(h?1100:330,actx.currentTime+0.15);g.gain.setValueAtTime(0.3,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,actx.currentTime+0.4);o.start();o.stop(actx.currentTime+0.4)}catch(e){}}
+  function playWorkEnd(){beep(1);setTimeout(()=>beep(1),200)}
+  function playBreakEnd(){beep(0);setTimeout(()=>beep(0),250)}
+
+  /* Timer */
+  function start(){
+    if(S.timerRunning&&!S.timerPaused)return;
+    if(!S.timerRunning){const d=dur();S.timerRemaining=d;S.timerEnd=Date.now()+d*1000;notified=false}
+    else{S.timerEnd=Date.now()+S.timerRemaining*1000}
+    S.timerRunning=true;S.timerPaused=false;clearInterval(interval);interval=setInterval(tick,200);save();render()
+  }
+  function pause(){
+    if(!S.timerRunning||S.timerPaused)return;S.timerPaused=true;
+    S.timerRemaining=Math.max(0,Math.floor((S.timerEnd-Date.now())/1000));
+    clearInterval(interval);interval=null;save();render()
+  }
+  function reset(){
+    clearInterval(interval);interval=null;clearTimeout(transitionTimeout);transitionTimeout=null;
+    S.timerRunning=false;S.timerPaused=false;S.timerRemaining=dur();notified=false;save();render()
+  }
+  function tick(){
+    const r=Math.max(0,Math.floor((S.timerEnd-Date.now())/1000));S.timerRemaining=r;
+    document.title=r>0?`(${fmt(r)}) Pomodoro`:`Time's up! 🍅`;
+    if(r<=0&&!notified){notified=true;clearInterval(interval);interval=null;S.timerRunning=false;S.timerPaused=false;
+      if(S.timerMode==='work'&&S.currentTaskId){const t=S.tasks.find(t=>t.id===S.currentTaskId);if(t)t.pomodoroCount++}
+      if(S.timerMode==='work'){S.completedRounds++;S.currentRound++;const h=history();h.totalPomodoros=S.completedRounds;h.totalMinutes=S.completedRounds*S.settings.workDuration;h.completedTasks=S.tasks.filter(t=>t.completed).length}
+      S.timerMode==='work'?playWorkEnd():playBreakEnd();render();
+      if(S.settings.autoStart)transitionTimeout=setTimeout(()=>{advance();render()},3000)
+    }else render()
+  }
+  function advance(){
+    if(S.timerMode==='work'){if(S.currentRound>=S.settings.roundsBeforeLongBreak){S.timerMode='longBreak';S.currentRound=0}else S.timerMode='shortBreak'}
+    else S.timerMode='work';
+    S.timerRemaining=dur();S.timerRunning=false;S.timerPaused=false;notified=false;save();
+    if(S.settings.autoStart)start()
+  }
+  function history(){const d=today();if(!S.history[d])S.history[d]={totalPomodoros:0,totalMinutes:0,completedTasks:0,sessions:[]};return S.history[d]}
+
+  /* Tasks */
+  function addTask(n){n=n.trim();if(!n)return;const t={id:uid(),name:n,completed:false,pomodoroCount:0,createdAt:new Date().toISOString()};S.tasks.push(t);if(!S.currentTaskId)S.currentTaskId=t.id;save();renderTasks();render()}
+  function toggleTask(id){const t=S.tasks.find(t=>t.id===id);if(t){t.completed=!t.completed;save();renderTasks();render()}}
+  function deleteTask(id){S.tasks=S.tasks.filter(t=>t.id!==id);if(S.currentTaskId===id)S.currentTaskId=S.tasks.length>0?S.tasks[0].id:null;save();renderTasks();render()}
+  function selectTask(id){S.currentTaskId=id;save();renderTasks();render()}
+  function curTask(){return S.tasks.find(t=>t.id===S.currentTaskId)||null}
+  function defTask(){const inc=S.tasks.filter(t=>!t.completed);return inc.length>0?inc[0]:(S.tasks.length>0?S.tasks[0]:null)}
+
+  /* Theme */
+  function applyTheme(){const d=S.settings.darkMode;document.documentElement.setAttribute('data-theme',d?'dark':'light');const b=$('#themeToggleBtn');if(b)b.textContent=d?'☀️':'🌙'}
+
+  /* Render */
+  let q=false;
+  function render(){
+    if(q)return;q=true;requestAnimationFrame(()=>{
+      q=false;const d=S.timerRemaining;const txt=S.timerMode==='work'?'🍅 工作':S.timerMode==='shortBreak'?'☕ 短休息':'🌙 长休息';
+      $('#timerDisplay').textContent=fmt(d);$('#modeLabel').textContent=txt;document.title=d>0?`(${fmt(d)}) Pomodoro`:`Time's up! 🍅`;
+      const b=$('#mainBtn');
+      if(!S.timerRunning&&!S.timerPaused){b.textContent='开始';b.className='timer-card__btn timer-card__btn--primary'}
+      else if(S.timerPaused){b.textContent='继续';b.className='timer-card__btn timer-card__btn--paused'}
+      else{b.textContent='暂停';b.className='timer-card__btn timer-card__btn--primary'}
+      const t=curTask()||defTask();$('#currentTaskName').textContent=t?t.name:'未选择';
+      progressDots();stats()
+    })
+  }
+  function progressDots(){
+    const c=$('#progressDots');if(!c)return;const t=S.settings.roundsBeforeLongBreak;const dn=S.completedRounds%t;const cr=S.currentRound;
+    c.innerHTML='';for(let i=0;i<t;i++){const d=document.createElement('span');d.className='timer-card__dot';if(i<dn)d.classList.add('timer-card__dot--done');if(i===cr&&S.timerMode==='work')d.classList.add('timer-card__dot--current');c.appendChild(d)}
+  }
+  function stats(){const h=history();$('#statPomodoros').textContent=h.totalPomodoros;$('#statMinutes').textContent=h.totalMinutes;$('#statTasks').textContent=h.completedTasks}
+  function renderTasks(){
+    const l=$('#taskList');if(!l)return;
+    if(S.tasks.length===0){l.innerHTML='<li class="task-empty">还没有任务，添加一个开始吧</li>';return}
+    l.innerHTML=S.tasks.map(t=>`<li class="task-item${t.id===S.currentTaskId?' task-item--active':''}${t.completed?' task-item--completed':''}" data-id="${t.id}"><span class="task-item__checkbox" data-a="t"></span><span class="task-item__name">${esc(t.name)}</span><span class="task-item__count">🍅 ${t.pomodoroCount}</span><button class="task-item__delete" data-a="d">×</button></li>`).join('')
+  }
+  function renderSettings(){
+    const s=S.settings;$('#setWorkDuration').textContent=s.workDuration;$('#setShortBreak').textContent=s.shortBreak;$('#setLongBreak').textContent=s.longBreak;
+    const a=$('#toggleAutoStart');a.classList.toggle('modal__toggle--on',s.autoStart);a.setAttribute('aria-checked',s.autoStart);
+    const sd=$('#toggleSound');sd.classList.toggle('modal__toggle--on',s.soundEnabled);sd.setAttribute('aria-checked',s.soundEnabled)
+  }
+  function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+  /* Init */
+  function init(){
+    load();applyTheme();S.timerRemaining=dur();
+    if(S.currentTaskId&&!S.tasks.find(t=>t.id===S.currentTaskId)){const d=defTask();S.currentTaskId=d?d.id:null}
+    save();render();renderTasks();renderSettings();stats();
+
+    $('#mainBtn').addEventListener('click',()=>{if(S.timerPaused){S.timerPaused=false;S.timerEnd=Date.now()+S.timerRemaining*1000;clearInterval(interval);interval=setInterval(tick,200);render();return}if(S.timerRunning){pause();return}if(!S.currentTaskId&&defTask())S.currentTaskId=defTask().id;start()});
+    $('#resetBtn').addEventListener('click',reset);
+    $('#taskToggleBtn').addEventListener('click',()=>{$('#taskPanel').classList.toggle('task-panel--open');if($('#taskPanel').classList.contains('task-panel--open'))$('#taskInput').focus()});
+    $('#addTaskBtn').addEventListener('click',()=>{const i=$('#taskInput');addTask(i.value);i.value='';i.focus()});
+    $('#taskInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#addTaskBtn').click()}});
+    $('#taskList').addEventListener('click',e=>{const li=e.target.closest('.task-item');if(!li)return;const id=li.dataset.id;const a=e.target.dataset.a;if(a==='t')toggleTask(id);else if(a==='d')deleteTask(id);else selectTask(id)});
+    $('#themeToggleBtn').addEventListener('click',()=>{S.settings.darkMode=!S.settings.darkMode;applyTheme();save()});
+    $('#settingsBtn').addEventListener('click',()=>{$('#settingsModal').classList.add('modal-overlay--open');renderSettings()});
+    $('#settingsCancelBtn').addEventListener('click',()=>{$('#settingsModal').classList.remove('modal-overlay--open')});
+    $('#settingsModal').addEventListener('click',e=>{if(e.target===$('#settingsModal'))$('#settingsModal').classList.remove('modal-overlay--open')});
+    $('#settingsSaveBtn').addEventListener('click',()=>{$('#settingsModal').classList.remove('modal-overlay--open');save();render()});
+    $$('.modal__duration-btn').forEach(b=>{b.addEventListener('click',()=>{const k=b.dataset.key;const d=parseInt(b.dataset.dir);const c=S.settings[k];const mn=k==='workDuration'?1:1;const mx=k==='workDuration'?60:30;const n=Math.max(mn,Math.min(mx,c+d));if(n!==c){S.settings[k]=n;if(!S.timerRunning)S.timerRemaining=dur();renderSettings();render()}})});
+    $('#toggleAutoStart').addEventListener('click',()=>{S.settings.autoStart=!S.settings.autoStart;renderSettings()});
+    $('#toggleSound').addEventListener('click',()=>{S.settings.soundEnabled=!S.settings.soundEnabled;renderSettings()});
+    document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(e.key===' '){e.preventDefault();$('#mainBtn').click()}if(e.key==='r'||e.key==='R')reset();if(e.key==='t'||e.key==='T')$('#taskToggleBtn').click()});
+    window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(!localStorage.getItem('pomodoroState'))applyTheme()});
+    console.log('🍅 Pomodoro Timer loaded');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()
+})();
+</script>
+</body>
+</html>
